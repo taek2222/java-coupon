@@ -8,19 +8,11 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 @Repository
-@Transactional
 public interface MemberCouponRepository extends JpaRepository<MemberCoupon, Long> {
     List<MemberCoupon> findByMemberIdAndUsedAndUseEndedAtAfter(Long memberId, boolean used, LocalDateTime now);
 
-    @Query("""
-            SELECT COUNT(mc)
-            FROM MemberCoupon mc
-            WHERE mc.coupon.id = :couponId
-            """
-    )
     Long countByCouponId(Long couponId);
 
     Long countByCoupon_IdAndUsed(Long couponId, boolean used);
