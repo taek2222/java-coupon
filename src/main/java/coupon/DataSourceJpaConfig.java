@@ -14,12 +14,15 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.jdbc.datasource.LazyConnectionDataSourceProxy;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.sql.DataSource;
+import java.util.HashMap;
+import java.util.Map;
 
 import static coupon.DataSourceJpaConfig.ENTITY_MANAGER_FACTORY;
 import static coupon.DataSourceJpaConfig.TRANSACTION_MANAGER;
@@ -49,10 +52,11 @@ public class DataSourceJpaConfig {
     @Bean(name = ENTITY_MANAGER_FACTORY)
     public LocalContainerEntityManagerFactoryBean entityManagerFactoryBean(
             @Qualifier(JPA_PROPERTY) JpaProperties jpaProperties,
-            @Qualifier(HIBERNATE_PROPERTY) HibernateProperties hibernateProperties
+            @Qualifier(HIBERNATE_PROPERTY) HibernateProperties hibernateProperties,
+            @Qualifier(DATA_SOURCE) DataSource dataSource
     ) {
         return new EntityManagerFactoryBuilder(new HibernateJpaVendorAdapter(), jpaProperties.getProperties(), null)
-                .dataSource(dataSource())
+                .dataSource(dataSource)
                 .properties(
                         hibernateProperties.determineHibernateProperties(jpaProperties.getProperties(),
                                 new HibernateSettings()))
@@ -73,12 +77,42 @@ public class DataSourceJpaConfig {
         return new HibernateProperties();
     }
 
-    @Primary
-    @Bean(name = DATA_SOURCE)
-    @ConfigurationProperties(prefix = "spring.datasource")
-    public DataSource dataSource() {
+    @Bean(name = "writerDataSource")
+    @ConfigurationProperties(prefix = "spring.datasource.writer")
+    public DataSource writerDataSource() {
         return DataSourceBuilder.create()
                 .type(HikariDataSource.class)
                 .build();
+    }
+
+    @Bean(name = "readerDataSource")
+    @ConfigurationProperties(prefix = "spring.datasource.reader")
+    public DataSource readerDataSource() {
+        return DataSourceBuilder.create()
+                .type(HikariDataSource.class)
+                .build();
+    }
+
+    @Bean(name = "routingDataSource")
+    public DataSource routingDataSource(
+            @Qualifier("writerDataSource") DataSource writerDataSource,
+            @Qualifier("readerDataSource") DataSource readerDataSource
+    ) {
+        RoutingDataSource routingDataSource = new RoutingDataSource();
+
+        Map<Object, Object> dataSourceMap = new HashMap<>();
+        dataSourceMap.put("writer", writerDataSource);
+        dataSourceMap.put("reader", readerDataSource);
+
+        routingDataSource.setTargetDataSources(dataSourceMap);
+        routingDataSource.setDefaultTargetDataSource(writerDataSource);
+
+        return routingDataSource;
+    }
+
+    @Primary
+    @Bean(name = DATA_SOURCE)
+    public DataSource dataSource(@Qualifier("routingDataSource") DataSource routingDataSource) {
+        return new LazyConnectionDataSourceProxy(routingDataSource);
     }
 }
