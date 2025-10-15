@@ -54,7 +54,7 @@ public class MemberCouponService {
 
     @Transactional(readOnly = true)
     public Long findIssuedCouponCount(Long couponId) {
-        return memberCouponRepository.countByCoupon_Id(couponId);
+        return memberCouponRepository.countByCouponId(couponId);
     }
 
     @Transactional(readOnly = true)

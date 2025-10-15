@@ -15,10 +15,15 @@ import org.springframework.transaction.annotation.Transactional;
 public interface MemberCouponRepository extends JpaRepository<MemberCoupon, Long> {
     List<MemberCoupon> findByMemberIdAndUsedAndUseEndedAtAfter(Long memberId, boolean used, LocalDateTime now);
 
-    Long countByCoupon_Id(Long couponId);
+    @Query("""
+            SELECT COUNT(mc)
+            FROM MemberCoupon mc
+            WHERE mc.coupon.id = :couponId
+            """
+    )
+    Long countByCouponId(Long couponId);
 
     Long countByCoupon_IdAndUsed(Long couponId, boolean used);
-
 
     @Modifying
     @Query("update MemberCoupon mc set mc.used = :used, mc.usedAt = :usedAt where mc.id in :memberCouponIds")
